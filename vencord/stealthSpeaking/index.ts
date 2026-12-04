@@ -91,6 +91,11 @@ function bootstrap(mode) {
     } catch (error) { /* never break the client */ }
 }
 
+/* The settings definition is a plain typed object, so hanging the plugin on it
+   as `settings.__plugin` does not typecheck - and in a strict build that is a
+   compile error, not a warning. One module-level slot does the same job. */
+let self: { started: boolean; start(): void; stop(): void; } | null = null;
+
 const settings = definePluginSettings({
     flash: {
         type: OptionType.BOOLEAN,
@@ -102,10 +107,9 @@ const settings = definePluginSettings({
         onChange() {
             // The Blob wrapper is rebuilt by restart, which is the only way a
             // future worker can receive a different mode literal.
-            const plugin = settings.__plugin;
-            if (!plugin || !plugin.started) return;
-            plugin.stop();
-            plugin.start();
+            if (!self || !self.started) return;
+            self.stop();
+            self.start();
         }
     }
 });
@@ -153,7 +157,7 @@ export default definePlugin({
 
         this.nativeBlob = NativeBlob;
         this.started = true;
-        settings.__plugin = this;
+        self = this;
     },
 
     stop() {
